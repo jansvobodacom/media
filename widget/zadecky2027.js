@@ -64,7 +64,7 @@ function compute(bin) {
   const today = ymd(new Date());
   const days = {}, dayOrd = {};
   const s = { paid: 0, unpaid: 0, toShip: 0, shipped: 0, todayKs: 0, sam: 0, kal: 0, rev: 0 };
-  const orders = new Set(), todayOrders = new Set(), unpaidOrders = new Set();
+  const orders = new Set(), todayOrders = new Set(), unpaidOrders = new Set(), shipOrders = new Set();
   let lastOrder = "";
 
   for (let i = 1; i < lines.length; i++) {
@@ -87,7 +87,7 @@ function compute(bin) {
     s.paid += n;
     orders.add(code);
     if (/KAL odesl/.test(status)) s.shipped += n;
-    else s.toShip += n;                       // Zaplacena, KAL k odeslání…
+    if (/KAL k odesl|^Zaplacen/.test(status)) { s.toShip += n; shipOrders.add(code); }   // čeká na odeslání
     if (/SAM/.test(item)) s.sam += n; else s.kal += n;
     const r = num(rate) || 1;                 // EUR: kurz CZK→EUR, tak dělíme
     s.rev += num(price) / r;
@@ -95,6 +95,7 @@ function compute(bin) {
   s.orders = orders.size;
   s.todayOrders = todayOrders.size;
   s.unpaidOrders = unpaidOrders.size;
+  s.shipOrders = shipOrders.size;
   s.rev = Math.round(s.rev);
   s.days = days;
   s.dayOrders = {};
@@ -243,10 +244,12 @@ function build(s, family) {
     row.addSpacer();
     const yv = row.addStack();
     yv.layoutVertically();
-    const l1 = yv.addStack(); l1.addSpacer(); txt(l1, "včera", Font.systemFont(11), C.dim);
-    const l2 = yv.addStack(); l2.addSpacer(); txt(l2, fmt(yOrd) + " obj.", Font.boldRoundedSystemFont(family === "large" ? 22 : 18), C.dim);
+    const so = s.shipOrders || 0, sk = s.toShip || 0;
+    const l1 = yv.addStack(); l1.addSpacer(); txt(l1, "📦 k odeslání", Font.semiboldSystemFont(11), C.pink);
+    const l2 = yv.addStack(); l2.addSpacer(); txt(l2, fmt(so) + " obj. · " + fmt(sk) + " ks", Font.boldRoundedSystemFont(family === "large" ? 22 : 18), C.text);
+    const l3 = yv.addStack(); l3.addSpacer(); txt(l3, "včera " + fmt(yOrd) + " obj.", Font.systemFont(10), C.dim);
   } else {
-    txt(w, "včera " + fmt(yOrd) + " obj.", Font.semiboldSystemFont(12), C.dim);
+    txt(w, "📦 " + fmt(s.shipOrders || 0) + " k odeslání · včera " + fmt(yOrd), Font.semiboldSystemFont(11), C.dim);
   }
 
   // graf (střední a velký)
